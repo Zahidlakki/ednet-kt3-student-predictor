@@ -1,0 +1,14 @@
+# Virtual environment
+.venv/
+__pycache__/
+*.pyc
+
+# Raw & large processed datasets (too big for GitHub)
+*.feather
+*.parquet
+*.csv
+*.sqlite
+*.db
+
+# Jupyter checkpoints
+.ipynb_checkpoints/

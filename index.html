@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdNet-KT3 Student Predictor</title>
+  <style>
+    :root {
+      --bg: #071426;
+      --card: #0e223f;
+      --accent: #155eef;
+      --accent-glow: #00b7ff;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #1e3a5f;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 24px; background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    }
+    .container {
+      width: 100%; max-width: 520px; background: var(--card);
+      border: 1px solid var(--border); border-radius: 14px; padding: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.45rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 22px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 12px 0 6px; }
+    input {
+      width: 100%; padding: 11px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: #071426; color: var(--text); font-size: 1rem;
+    }
+    button {
+      margin-top: 18px; width: 100%; padding: 12px; border: none; border-radius: 8px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-glow));
+      color: #fff; font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    .actions { display: flex; gap: 10px; margin-top: 12px; }
+    .btn-ok { background: #16a34a; }
+    .btn-no { background: #dc2626; }
+    .result {
+      margin-top: 22px; padding: 18px; border-radius: 10px;
+      background: #071426; border: 1px solid var(--border); display: none;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .percent { font-size: 2rem; font-weight: 700; }
+    .badge { padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600; }
+    .bar-bg { margin-top: 14px; height: 12px; border-radius: 999px; background: #1e293b; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; transition: width 0.35s ease; }
+    .meta { margin-top: 12px; font-size: 0.85rem; color: var(--muted); line-height: 1.6; }
+    .err { color: #fca5a5; font-size: 0.9rem; margin-top: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>EdNet-KT3 Student Predictor</h1>
+    <div class="sub">Enter just 2 fields — the API calculates all 12 ML features automatically.</div>
+
+    <label>Student ID / Name</label>
+    <input id="student_id" value="sebat" placeholder="e.g., sebat" />
+
+    <label>Next Question ID</label>
+    <input id="question_id" value="q5012" placeholder="e.g., q5012" />
+
+    <button onclick="predict()">Predict Next Answer</button>
+    <div id="errBox" class="err"></div>
+
+    <div id="resultBox" class="result">
+      <div class="row">
+        <div class="percent" id="resPercent">--%</div>
+        <div class="badge" id="resBadge">--</div>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="resBar"></div></div>
+      <div class="meta">
+        <div>Past Attempts: <strong id="resAttempts">--</strong> | Smoothed Acc: <strong id="resAcc">--</strong></div>
+        <div>Question Difficulty Acc: <strong id="resDiff">--</strong> (Seen: <strong id="resSeen">--</strong>)</div>
+      </div>
+      <div class="actions">
+        <button class="btn-ok" onclick="record(1)">Student Got It Right</button>
+        <button class="btn-no" onclick="record(0)">Student Got It Wrong</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = "";
+
+    async function predict() {
+      const errBox = document.getElementById("errBox");
+      errBox.style.display = "none";
+      const payload = {
+        student_id: document.getElementById("student_id").value.trim(),
+        question_id: document.getElementById("question_id").value.trim(),
+      };
+      try {
+        const res = await fetch(`${API}/predict-student`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+
+        const pct = d.predicted_prob_correct * 100;
+        let color = "#ef4444";
+        if (pct >= 70) color = "#22c55e";
+        else if (pct >= 50) color = "#f59e0b";
+
+        document.getElementById("resPercent").textContent = d.predicted_percent;
+        const badge = document.getElementById("resBadge");
+        badge.textContent = d.insight;
+        badge.style.background = color + "26";
+        badge.style.color = color;
+
+        const bar = document.getElementById("resBar");
+        bar.style.width = pct.toFixed(1) + "%";
+        bar.style.background = color;
+
+        document.getElementById("resAttempts").textContent = d.student_past_attempts;
+        document.getElementById("resAcc").textContent = (d.student_smoothed_acc * 100).toFixed(1) + "%";
+        document.getElementById("resDiff").textContent = (d.question_difficulty_acc * 100).toFixed(1) + "%";
+        document.getElementById("resSeen").textContent = d.question_found_in_train ? "Yes" : "No";
+        document.getElementById("resultBox").style.display = "block";
+      } catch (e) {
+        errBox.textContent = "Cannot reach API at http://127.0.0.1:8000. Make sure uvicorn is running.";
+        errBox.style.display = "block";
+      }
+    }
+
+    async function record(isCorrect) {
+      await fetch(`${API}/record-answer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id: document.getElementById("student_id").value.trim(),
+          question_id: document.getElementById("question_id").value.trim(),
+          is_correct: isCorrect,
+        }),
+      });
+      await predict(); // Re-predict immediately with updated history!
+    }
+  </script>
+</body>
+</html>
