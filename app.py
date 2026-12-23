@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-MODEL_PATH = r"D:\ED-Net\ednet_kt3_hgb.joblib"
+MODEL_PATH = "ednet_kt3_hgb.joblib"
 
 # Load the saved winning model & question difficulty map once on startup
 art = joblib.load(MODEL_PATH)
